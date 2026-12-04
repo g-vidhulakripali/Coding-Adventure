@@ -1,0 +1,298 @@
+/*
+ * Code Playground design tokens.
+ *
+ * One source of truth for colour, type, spacing, radius, elevation and motion.
+ * Components reference tokens only — never raw colours — so light/dark themes
+ * and reduced motion work everywhere automatically.
+ *
+ * Coder theme: IDE-style surfaces, a terminal-green accent, monospace UI
+ * chrome, and six bright hues that each own one role in the visual lab.
+ * Dark is the default; light is a "paper terminal" variant.
+ */
+
+:root {
+  /* ---- Brand hues ------------------------------------------------------ */
+  --hue-violet: #6d4aff;
+  --hue-sun: #f5b700;
+  --hue-mint: #0fb88a;
+  --hue-coral: #ef476f;
+  --hue-sky: #1785c4;
+  --hue-tangerine: #f57c1f;
+  --hue-teal: #12a5a5;
+
+  /* ---- Surfaces & text (light) ---------------------------------------- */
+  --color-bg: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef1f5;
+  --color-surface-3: #e3e8ee;
+  --color-border: #dde3ea;
+  --color-border-strong: #c3ccd7;
+  --color-text: #17202b;
+  --color-text-muted: #556274;
+  --color-text-faint: #8592a3;
+  --color-accent: #0b8f5f;
+  --color-accent-soft: #dcf3e8;
+  --color-accent-contrast: #ffffff;
+  --color-focus: #0b8f5f;
+  --color-danger: #c62f55;
+  --color-warning-bg: #fff4d6;
+  --color-warning-text: #7a5600;
+
+  /* ---- Visual-laboratory roles ---------------------------------------- */
+  --lab-variable: var(--hue-sky);
+  --lab-value: var(--hue-sun);
+  --lab-collection: var(--hue-teal);
+  --lab-function: var(--hue-violet);
+  --lab-decision: var(--hue-tangerine);
+  --lab-loop: var(--hue-mint);
+  --lab-return: var(--hue-coral);
+  --lab-stage-bg: linear-gradient(180deg, #eef3f9 0%, #e1e9f3 100%);
+  --lab-bench: #ffffff;
+  --lab-bench-edge: #9fb1c7;
+  --lab-glass-opacity: 0.3;
+
+  /* ---- Evidence levels ------------------------------------------------- */
+  --evidence-verified: #138a5e;
+  --evidence-static: #1f6fd1;
+  --evidence-inferred: #b7791f;
+  --evidence-simulated: #7c4dff;
+  --evidence-unsupported: #7b7790;
+
+  /* ---- File categories ------------------------------------------------- */
+  --cat-python: #3572a5;
+  --cat-notebook: #e46e1b;
+  --cat-image: #c2418f;
+  --cat-data: #0f9a8c;
+  --cat-config: #b07a12;
+  --cat-doc: #6b6785;
+  --cat-web: #d0473a;
+  --cat-deps: #7a52d6;
+  --cat-other: #9a96ad;
+
+  /* ---- Code viewer ----------------------------------------------------- */
+  --code-bg: #fbfcfd;
+  --code-gutter-bg: #f4f6f8;
+  --code-gutter-text: #a3aebb;
+  --code-active-line: #eef2f6;
+  --code-selection: #cfe3ff;
+  --code-highlight-line: #fff1c2;
+  --code-highlight-edge: var(--hue-sun);
+  --code-highlight-mark: #ffd96b;
+
+  --syn-keyword: #8b2fc9;
+  --syn-def: #1d5fc9;
+  --syn-string: #0d7d55;
+  --syn-number: #c2410c;
+  --syn-comment: #8a86a3;
+  --syn-builtin: #0e7490;
+  --syn-operator: #6b6785;
+  --syn-decorator: #b4541a;
+  --syn-property: #3e3a5a;
+  --syn-invalid: #c62f55;
+
+  /* ---- Typography ------------------------------------------------------ */
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  /* UI chrome (titles, buttons, labels) uses the mono face; long prose stays sans for readability. */
+  --font-ui: var(--font-mono);
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(2rem, 4vw, 3rem);
+  --code-font-size: 13.5px;
+  --line-tight: 1.25;
+  --line-normal: 1.5;
+
+  /* ---- Spacing / radius / elevation ----------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 4px 16px rgb(15 23 42 / 0.08), 0 1px 3px rgb(15 23 42 / 0.06);
+  --shadow-lg: 0 16px 40px rgb(15 23 42 / 0.14);
+  --glow-accent: none;
+
+  /* ---- Layout ---------------------------------------------------------- */
+  --header-height: 52px;
+  --panel-header-height: 40px;
+  --rail-width: 40px;
+
+  /* ---- Motion ---------------------------------------------------------- */
+  --motion-fast: 120ms;
+  --motion-normal: 220ms;
+  --motion-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  color-scheme: light;
+}
+
+/* ---- Dark (default) theme: one palette, applied for an explicit choice or the OS setting ---- */
+/* Generated from a single palette; keep both blocks identical. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: #0a0d12;
+    --color-surface: #10141b;
+    --color-surface-2: #151a23;
+    --color-surface-3: #1c2330;
+    --color-border: #222a37;
+    --color-border-strong: #334055;
+    --color-text: #d8dee9;
+    --color-text-muted: #8d97ab;
+    --color-text-faint: #5c667a;
+    --color-accent: #3ddc97;
+    --color-accent-soft: #10291f;
+    --color-accent-contrast: #04140c;
+    --color-focus: #3ddc97;
+    --color-danger: #ff6b81;
+    --color-warning-bg: #2b2310;
+    --color-warning-text: #ffd166;
+
+    --lab-variable: #4fb3ff;
+    --lab-value: #ffd166;
+    --lab-collection: #2ee6d6;
+    --lab-function: #b388ff;
+    --lab-decision: #ff9f43;
+    --lab-loop: #3ddc97;
+    --lab-return: #ff6b81;
+    --lab-stage-bg: radial-gradient(ellipse at 50% 0%, rgb(61 220 151 / 0.07), transparent 60%), #0c1016;
+    --lab-bench: #151a23;
+    --lab-bench-edge: #334055;
+    --lab-glass-opacity: 0.16;
+
+    --evidence-verified: #3ddc97;
+    --evidence-static: #4fb3ff;
+    --evidence-inferred: #ffb84d;
+    --evidence-simulated: #b388ff;
+    --evidence-unsupported: #7c869a;
+
+    --cat-python: #6cb6ff;
+    --cat-notebook: #ff9f43;
+    --cat-image: #ff7ac6;
+    --cat-data: #2ee6d6;
+    --cat-config: #ffcb6b;
+    --cat-doc: #8d97ab;
+    --cat-web: #ff7d6e;
+    --cat-deps: #b388ff;
+    --cat-other: #5c667a;
+
+    --code-bg: #0c1016;
+    --code-gutter-bg: #0c1016;
+    --code-gutter-text: #3d4657;
+    --code-active-line: #121822;
+    --code-selection: #24324a;
+    --code-highlight-line: #2a2410;
+    --code-highlight-edge: #ffd166;
+    --code-highlight-mark: #5a4a14;
+
+    --syn-keyword: #c49bff;
+    --syn-def: #6cb6ff;
+    --syn-string: #9be27a;
+    --syn-number: #ffab6b;
+    --syn-comment: #5f6b80;
+    --syn-builtin: #4fe0d0;
+    --syn-operator: #8d97ab;
+    --syn-decorator: #ffcb6b;
+    --syn-property: #d8dee9;
+    --syn-invalid: #ff6b81;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-md: 0 4px 16px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.6);
+    --glow-accent: 0 0 0 1px rgb(61 220 151 / 0.25), 0 0 24px rgb(61 220 151 / 0.12);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --color-bg: #0a0d12;
+  --color-surface: #10141b;
+  --color-surface-2: #151a23;
+  --color-surface-3: #1c2330;
+  --color-border: #222a37;
+  --color-border-strong: #334055;
+  --color-text: #d8dee9;
+  --color-text-muted: #8d97ab;
+  --color-text-faint: #5c667a;
+  --color-accent: #3ddc97;
+  --color-accent-soft: #10291f;
+  --color-accent-contrast: #04140c;
+  --color-focus: #3ddc97;
+  --color-danger: #ff6b81;
+  --color-warning-bg: #2b2310;
+  --color-warning-text: #ffd166;
+
+  --lab-variable: #4fb3ff;
+  --lab-value: #ffd166;
+  --lab-collection: #2ee6d6;
+  --lab-function: #b388ff;
+  --lab-decision: #ff9f43;
+  --lab-loop: #3ddc97;
+  --lab-return: #ff6b81;
+  --lab-stage-bg: radial-gradient(ellipse at 50% 0%, rgb(61 220 151 / 0.07), transparent 60%), #0c1016;
+  --lab-bench: #151a23;
+  --lab-bench-edge: #334055;
+  --lab-glass-opacity: 0.16;
+
+  --evidence-verified: #3ddc97;
+  --evidence-static: #4fb3ff;
+  --evidence-inferred: #ffb84d;
+  --evidence-simulated: #b388ff;
+  --evidence-unsupported: #7c869a;
+
+  --cat-python: #6cb6ff;
+  --cat-notebook: #ff9f43;
+  --cat-image: #ff7ac6;
+  --cat-data: #2ee6d6;
+  --cat-config: #ffcb6b;
+  --cat-doc: #8d97ab;
+  --cat-web: #ff7d6e;
+  --cat-deps: #b388ff;
+  --cat-other: #5c667a;
+
+  --code-bg: #0c1016;
+  --code-gutter-bg: #0c1016;
+  --code-gutter-text: #3d4657;
+  --code-active-line: #121822;
+  --code-selection: #24324a;
+  --code-highlight-line: #2a2410;
+  --code-highlight-edge: #ffd166;
+  --code-highlight-mark: #5a4a14;
+
+  --syn-keyword: #c49bff;
+  --syn-def: #6cb6ff;
+  --syn-string: #9be27a;
+  --syn-number: #ffab6b;
+  --syn-comment: #5f6b80;
+  --syn-builtin: #4fe0d0;
+  --syn-operator: #8d97ab;
+  --syn-decorator: #ffcb6b;
+  --syn-property: #d8dee9;
+  --syn-invalid: #ff6b81;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.6);
+  --glow-accent: 0 0 0 1px rgb(61 220 151 / 0.25), 0 0 24px rgb(61 220 151 / 0.12);
+  color-scheme: dark;
+}
+
+/* ---- Reduced motion: keep state changes, drop movement ----------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-normal: 0ms;
+    --motion-slow: 0ms;
+  }
+}

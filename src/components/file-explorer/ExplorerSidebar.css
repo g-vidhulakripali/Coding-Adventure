@@ -1,0 +1,58 @@
+.explorer-sidebar .panel__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.explorer-sidebar__files {
+  flex: 1 1 60%;
+  min-height: 120px;
+  overflow: auto;
+}
+
+.explorer-sidebar__outline {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  max-height: 42%;
+  min-height: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.explorer-sidebar__heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.explorer-sidebar__outline-list {
+  overflow: auto;
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+.left-out {
+  flex: none;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.left-out summary {
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.left-out ul {
+  max-height: 160px;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2);
+  overflow: auto;
+  list-style: none;
+}
+
+.left-out li {
+  overflow-wrap: anywhere;
+}
