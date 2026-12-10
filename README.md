@@ -24,6 +24,35 @@ npm run preview    # serve dist/ locally
 
 The `dist/` folder uses relative asset paths and hash routing, so it can be served from any static host or sub-path (GitHub Pages, Netlify, Cloudflare Pages) without server rewrites.
 
+## Desktop app (Windows installer)
+
+The same app also runs as an installable desktop IDE (Electron). The website keeps working exactly as before; the desktop app adds what a browser cannot do:
+
+- **Open a folder where it is** (File → Open Folder…, <kbd>Ctrl</kbd>+<kbd>O</kbd>). The project remembers its folder.
+- **Edit and save** files of an opened folder (<kbd>Ctrl</kbd>+<kbd>S</kbd>). Edits are saved before every run and when you leave the project.
+- **Run the open file** (<kbd>F5</kbd>, stop with <kbd>Shift</kbd>+<kbd>F5</kbd>) with the languages installed on the computer: Python (a project `.venv` is used when present), JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, Kotlin, Ruby, PHP, Perl, Lua, R, Julia, Swift, Dart, Scala, Haskell, Elixir, F#, Groovy, OCaml, Zig, Nim, shell, PowerShell and batch files. HTML opens in the default browser.
+- **Terminal dock** (<kbd>Ctrl</kbd>+<kbd>`</kbd>): output streams live, you can type input for the program, and file locations in errors and tracebacks are clickable. The **toolchains** tab shows which languages can run and how to install the others. Nothing is downloaded: code runs with the programs you have.
+- Syntax highlighting for most languages (CodeMirror language data).
+
+Code only ever runs when you press run. The window has no Node.js access; it talks to the system through a small fixed set of calls ([electron/preload.cjs](electron/preload.cjs)).
+
+```bash
+npm run desktop       # build, then open the desktop app
+npm run desktop:dev   # desktop app on the Vite dev server (hot reload)
+npm run dist:win      # Windows installer → release/Code-Playground-Setup-<version>.exe
+npm run dist          # installer for the current platform (dmg on macOS, AppImage on Linux)
+```
+
+The installer is not code-signed, so Windows SmartScreen asks for confirmation the first time (More info → Run anyway).
+
+| File | Role |
+|---|---|
+| `electron/main.mjs` | Window, menu, `app://` file serving, folder links, saving |
+| `electron/runner.mjs` | Starts, feeds and stops programs; streams their output |
+| `electron/toolchains.mjs` | Which program runs which file type, and finding it on this computer |
+| `electron/preload.cjs` | The only bridge between the page and the system |
+| `src/desktop/` | Bridge types, run hook, terminal panel, output links |
+
 ## Using the workspace
 
 | Action | How |

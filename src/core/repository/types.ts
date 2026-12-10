@@ -25,6 +25,8 @@ export type FileCategory =
   | 'html'
   | 'css'
   | 'javascript'
+  /** Source code in another programming language (Java, C, Go, Rust, …). */
+  | 'source'
   | 'dependency-manifest'
   | 'other';
 

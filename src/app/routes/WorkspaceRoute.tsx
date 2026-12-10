@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CodePanel, type FileContentState } from '../../components/code-editor/CodePanel';
 import { Icon } from '../../components/common/Icon';
 import { ExplanationPanel, ExplanationRail } from '../../components/explanation/ExplanationPanel';
@@ -25,6 +25,9 @@ import type { LineRange } from '../../core/source-mapping/types';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePreference } from '../../hooks/usePreference';
 import type { ThemePreference } from '../../hooks/useTheme';
+import { desktop, isDesktop, requestOpenFolder, type ProjectLocation } from '../../desktop/bridge';
+import { TerminalPanel, type TerminalTab } from '../../desktop/TerminalPanel';
+import { useRunner } from '../../desktop/useRunner';
 import { navigate } from '../router';
 import { normaliseNewlines, useProjectAnalysis } from '../useProjectAnalysis';
 import './WorkspaceRoute.css';
@@ -36,6 +39,9 @@ type ProjectState =
   | { status: 'error'; message: string };
 
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+const isHeight = (v: unknown): v is number => typeof v === 'number' && v >= 80 && v <= 2000;
+/** Saving these changes what the analysis knows, so the project is read again afterwards. */
+const ANALYSED = new Set(['python', 'notebook', 'csv', 'dependency-manifest']);
 
 export interface WorkspaceRouteProps {
   readonly projectId: string;
@@ -54,6 +60,14 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
   const [explainCollapsed, setExplainCollapsed] = usePreference<boolean>('explain-collapsed', false, isBoolean);
   const [compactPanel, setCompactPanel] = useState<CompactPanel>('code');
   const compact = useMediaQuery('(max-width: 899px)');
+  // Desktop app: terminal dock, the project's folder on disk, and unsaved edits by path.
+  const [terminalOpen, setTerminalOpen] = usePreference<boolean>('terminal-open', true, isBoolean);
+  const [terminalHeight, setTerminalHeight] = usePreference<number>('terminal-height', 260, isHeight);
+  const [terminalTab, setTerminalTab] = useState<TerminalTab>('output');
+  const [runArgs, setRunArgs] = useState('');
+  const [location, setLocation] = useState<ProjectLocation | null>(null);
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // ---- Load project ------------------------------------------------------
   useEffect(() => {
@@ -63,9 +77,18 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
       (project) => !cancelled && setProjectState(project ? { status: 'ready', project } : { status: 'missing' }),
       (err: unknown) => !cancelled && setProjectState({ status: 'error', message: String(err) }),
     );
+    if (desktop) void desktop.projectLocation(projectId).then((loc) => !cancelled && setLocation(loc));
     return () => {
       cancelled = true;
     };
+  }, [projectId]);
+
+  /** Reads the project again after a save, without leaving the workspace. */
+  const reloadProject = useCallback(() => {
+    loadProject(projectId).then(
+      (p) => p && setProjectState({ status: 'ready', project: p }),
+      () => undefined,
+    );
   }, [projectId]);
 
   const project = projectState.status === 'ready' ? projectState.project : null;
@@ -108,7 +131,10 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
   }, [project, file, filePath]);
 
   const [rawNotebook, setRawNotebook] = useState<string | null>(null);
-  const original: FileContentState = !filePath ? { status: 'idle' } : loaded && loaded.path === filePath ? loaded.state : { status: 'loading' };
+  const stored: FileContentState = !filePath ? { status: 'idle' } : loaded && loaded.path === filePath ? loaded.state : { status: 'loading' };
+  const draft = filePath ? drafts.get(filePath) : undefined;
+  const original: FileContentState = draft !== undefined && stored.status === 'ready' ? { status: 'ready', text: draft } : stored;
+  const editable = !!location?.linked && !!file && isTextCategory(file.category) && stored.status === 'ready';
 
   // Notebooks are shown as their cells (the text the analysis uses); the raw file is one click away.
   const notebook = file?.category === 'notebook' && rawNotebook !== file.path ? (analysis.notebooks.get(file.path) ?? null) : null;
@@ -118,6 +144,91 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
     [file, notebook, content],
   );
   const lineCount = content.status === 'ready' ? countLines(content.text) : null;
+
+  // ---- Desktop: editing, saving and running --------------------------------
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const edit = useCallback(
+    (text: string) => {
+      if (!filePath) return;
+      const path = filePath;
+      setDrafts((d) => new Map(d).set(path, text));
+    },
+    [filePath],
+  );
+  const save = useCallback(
+    async (paths?: readonly string[]) => {
+      if (!desktop || !project) return;
+      const pending = [...draftsRef.current].filter(([p]) => !paths || paths.includes(p));
+      if (pending.length === 0) return;
+      const { updateStoredFile } = await import('../../core/project/storage');
+      let reanalyse = false;
+      try {
+        for (const [path, text] of pending) {
+          await desktop.writeFile(project.id, path, text);
+          await updateStoredFile(project.id, path, text);
+          const category = project.files.find((f) => f.path === path)?.category;
+          if (category && ANALYSED.has(category)) reanalyse = true;
+          setLoaded((l) => (l && l.path === path ? { path, state: { status: 'ready', text } } : l));
+          setDrafts((d) => {
+            if (d.get(path) !== text) return d;
+            const next = new Map(d);
+            next.delete(path);
+            return next;
+          });
+        }
+        setSaveError(null);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : String(err));
+        throw err;
+      }
+      if (reanalyse) reloadProject();
+    },
+    [project, reloadProject],
+  );
+  // Unsaved edits are saved when the workspace closes (another project, the start page).
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => () => void saveRef.current().catch(() => undefined), []);
+
+  const runner = useRunner(project, () => save());
+  const runFile = useCallback(() => {
+    if (!filePath) return;
+    setTerminalOpen(true);
+    setTerminalTab('output');
+    void runner.run(filePath, runArgs);
+  }, [filePath, runArgs, runner, setTerminalOpen]);
+  const projectFiles = useMemo(() => new Set(project?.files.map((f) => f.path) ?? []), [project]);
+
+  const menu = useRef<(command: string) => void>(() => undefined);
+  menu.current = (command) => {
+    switch (command) {
+      case 'run':
+        runFile();
+        break;
+      case 'stop':
+        runner.stop();
+        break;
+      case 'save':
+        void save().catch(() => undefined);
+        break;
+      case 'toggle-terminal':
+        setTerminalOpen((v) => !v);
+        break;
+      case 'toolchains':
+        setTerminalOpen(true);
+        setTerminalTab('toolchains');
+        break;
+      case 'reveal':
+        if (project) void desktop?.reveal(project.id, filePath);
+        break;
+      case 'open-folder':
+        requestOpenFolder();
+        navigate({ name: 'home' });
+        break;
+    }
+  };
+  useEffect(() => desktop?.onMenu((c) => menu.current(c)), []);
 
 
   // ---- Navigation helpers ------------------------------------------------
@@ -171,7 +282,7 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
 
   // ---- Names that lead to a definition in the project ---------------------
   const links: readonly CodeLink[] = useMemo(() => {
-    if (!index || !filePath) return [];
+    if (!index || !filePath || draft !== undefined) return [];
     const out: CodeLink[] = [];
     for (const u of index.usesIn(filePath)) {
       const { span, name } = u.use;
@@ -181,7 +292,7 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
       out.push({ line: span.startLine, from: span.startColumn ?? 0, to: (span.startColumn ?? 0) + length, title: `${u.target.name === '<module>' ? u.target.path : u.target.name} · ${u.target.path}:${u.target.line} (Ctrl+click)` });
     }
     return out;
-  }, [index, filePath]);
+  }, [index, filePath, draft]);
   const follow = useCallback(
     (line: number, column: number) => {
       const found = filePath ? index?.at(filePath, line, column) : null;
@@ -218,16 +329,43 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
                 demo
               </span>
             ) : (
-              <span className="chip" title="Saved in this browser only">
+              <span className="chip" title={location?.linked ? `Opened from ${location.root}` : 'Saved in this browser only'}>
                 {project.files.length} files
               </span>
             )}
+            {location?.linked ? (
+              <span className="chip" title={`Edits are saved to ${location.root}`}>
+                on disk
+              </span>
+            ) : null}
+            {saveError ? (
+              <span className="chip" role="alert" title={saveError} style={{ color: 'var(--color-danger)' }}>
+                not saved
+              </span>
+            ) : null}
           </span>
         ) : null
       }
       controls={
         project && !compact ? (
           <>
+            {isDesktop ? (
+              <>
+                <button type="button" className="btn btn--primary" onClick={runFile} disabled={!filePath} title="Run the open file (F5)">
+                  <Icon name="play" /> run
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--icon btn--ghost"
+                  aria-pressed={terminalOpen}
+                  onClick={() => setTerminalOpen((v) => !v)}
+                  title={terminalOpen ? 'Hide terminal (Ctrl+`)' : 'Show terminal (Ctrl+`)'}
+                  aria-label="Toggle terminal"
+                >
+                  <Icon name="terminal" />
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               className="btn btn--icon btn--ghost"
@@ -300,6 +438,10 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
       links={links}
       onFollow={follow}
       notebook={notebook}
+      editable={editable}
+      onEdit={edit}
+      dirty={draft !== undefined}
+      onSave={() => void save(filePath ? [filePath] : undefined).catch(() => undefined)}
     />
   );
   const lab = (
@@ -359,6 +501,33 @@ export function WorkspaceRoute({ projectId, filePath, lines, theme, onThemeChang
       explainCollapsed
         ? { id: 'explain-rail', label: 'explanation', content: <ExplanationRail onExpand={() => setExplainCollapsed(false)} />, fixedPx: 40 }
         : { id: 'explain', label: 'explanation', content: explanation, defaultWeight: 0.2, minPx: 220 },
+    );
+  }
+
+  if (isDesktop && terminalOpen) {
+    return (
+      <div className="workspace">
+        {header}
+        <main className="workspace__body workspace__body--docked">
+          <div className="workspace__row">
+            <ResizableRow panels={rowPanels} storageKey="panel-weights" />
+          </div>
+          <TerminalPanel
+            runner={runner}
+            filePath={filePath}
+            files={projectFiles}
+            tab={terminalTab}
+            onTab={setTerminalTab}
+            height={terminalHeight}
+            onHeight={setTerminalHeight}
+            args={runArgs}
+            onArgs={setRunArgs}
+            onRun={runFile}
+            onOpen={(path, line) => go(path, { startLine: line, endLine: line })}
+            onClose={() => setTerminalOpen(false)}
+          />
+        </main>
+      </div>
     );
   }
 

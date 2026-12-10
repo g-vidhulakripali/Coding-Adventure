@@ -27,10 +27,16 @@ export interface CodePanelProps {
   readonly onFollow?: (line: number, column: number) => void;
   /** Set for notebooks: their cells as Python, and the way to see the raw file. */
   readonly notebook?: NotebookText | null;
+  /** Desktop app: the source can be edited and saved to the project folder. */
+  readonly editable?: boolean;
+  readonly onEdit?: (text: string) => void;
+  /** Unsaved changes in this file. */
+  readonly dirty?: boolean;
+  readonly onSave?: () => void;
 }
 
 /** Original-source panel: path breadcrumb, viewer, and honest states for non-text files. */
-export function CodePanel({ file, content, highlight, onLineClick, onClearHighlight, project, links, onFollow, notebook }: CodePanelProps) {
+export function CodePanel({ file, content, highlight, onLineClick, onClearHighlight, project, links, onFollow, notebook, editable, onEdit, dirty, onSave }: CodePanelProps) {
   const kind = file ? previewKind(file.category) : null;
   // Per file: what the user chose, else the view that fits the type. Asking for a line shows the source.
   const [choice, setChoice] = useState<{ path: string; view: 'preview' | 'source' } | null>(null);
@@ -41,9 +47,25 @@ export function CodePanel({ file, content, highlight, onLineClick, onClearHighli
       title="Source"
       icon="code"
       accentVar="--lab-variable"
-      subtitle={file ? <Breadcrumb path={file.path} /> : undefined}
+      subtitle={
+        file ? (
+          <>
+            <Breadcrumb path={file.path} />
+            {dirty ? (
+              <span className="code-panel__dirty" title="Unsaved changes (Ctrl+S saves)" aria-label="Unsaved changes">
+                ●
+              </span>
+            ) : null}
+          </>
+        ) : undefined
+      }
       actions={
         <>
+        {dirty && onSave ? (
+          <button type="button" className="chip chip--button" onClick={onSave} title="Save to the project folder (Ctrl+S)">
+            save
+          </button>
+        ) : null}
         {file && project && kind && file.category !== 'image' ? (
           <div className="seg" role="radiogroup" aria-label="How to show this file">
             {(['preview', 'source'] as const).map((v) => (
@@ -78,13 +100,13 @@ export function CodePanel({ file, content, highlight, onLineClick, onClearHighli
       {file && project && kind && view === 'preview' ? (
         <FilePreview project={project} file={file} />
       ) : (
-        <CodePanelBody file={file} content={content} highlight={highlight} onLineClick={onLineClick} links={links} onFollow={onFollow} isNotebook={isNotebook} />
+        <CodePanelBody file={file} content={content} highlight={highlight} onLineClick={onLineClick} links={links} onFollow={onFollow} isNotebook={isNotebook} editable={editable && !isNotebook} onEdit={onEdit} />
       )}
     </Panel>
   );
 }
 
-function CodePanelBody({ file, content, highlight, onLineClick, links, onFollow, isNotebook }: Omit<CodePanelProps, 'onClearHighlight' | 'project' | 'notebook'> & { isNotebook: boolean }) {
+function CodePanelBody({ file, content, highlight, onLineClick, links, onFollow, isNotebook, editable, onEdit }: Omit<CodePanelProps, 'onClearHighlight' | 'project' | 'notebook' | 'dirty' | 'onSave'> & { isNotebook: boolean }) {
   if (!file) {
     // A deep link can name a path the project does not contain; say so instead of pretending nothing was asked for.
     if (content.status === 'error') return <PanelMessage title="File not found" body={content.message} tone="error" />;
@@ -117,6 +139,8 @@ function CodePanelBody({ file, content, highlight, onLineClick, links, onFollow,
           onLineClick={onLineClick}
           links={links}
           onFollow={onFollow}
+          editable={editable}
+          onEdit={onEdit}
         />
       );
   }

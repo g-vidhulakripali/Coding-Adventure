@@ -72,3 +72,10 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
+
+/* Desktop app: unsaved changes marker next to the path. */
+.code-panel__dirty {
+  margin-left: var(--space-2);
+  color: var(--lab-value);
+  font-size: 0.8em;
+}

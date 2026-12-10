@@ -25,7 +25,9 @@ export interface ImportSource {
 export type SourceRequest =
   | { readonly kind: 'zip'; readonly file: File }
   | { readonly kind: 'folder'; readonly handle: DirHandle }
-  | { readonly kind: 'files'; readonly files: ReadonlyArray<{ readonly path: string; readonly file: File }>; readonly unopened: readonly string[]; readonly name: string };
+  | { readonly kind: 'files'; readonly files: ReadonlyArray<{ readonly path: string; readonly file: File }>; readonly unopened: readonly string[]; readonly name: string }
+  /** A folder opened by the desktop app: listed already, each file read from `base + rel` when needed. */
+  | { readonly kind: 'disk'; readonly name: string; readonly base: string; readonly token: string; readonly files: ReadonlyArray<{ readonly path: string; readonly rel: string; readonly size: number }>; readonly unopened: readonly string[] };
 
 export async function openSource(request: SourceRequest): Promise<{ kind: 'project'; source: ImportSource } | { kind: 'backup'; file: File }> {
   if (request.kind === 'zip') {
@@ -34,6 +36,7 @@ export async function openSource(request: SourceRequest): Promise<{ kind: 'proje
     return { kind: 'project', source: await fromZip(request.file) };
   }
   if (request.kind === 'folder') return { kind: 'project', source: await fromDirectory(request.handle) };
+  if (request.kind === 'disk') return { kind: 'project', source: fromDisk(request) };
   return { kind: 'project', source: { name: request.name, unopened: request.unopened, candidates: request.files.map(({ path, file }) => ({ rawPath: path, size: file.size, read: () => Promise.resolve(file as Blob) })) } };
 }
 
@@ -46,6 +49,23 @@ export async function fromZip(file: File): Promise<ImportSource> {
     candidates: entries.filter((e) => !e.isDirectory).map((e) => ({ rawPath: e.rawPath, size: e.size, problem: e.problem, read: () => e.extract() })),
     unopened: [],
     archive: file,
+  };
+}
+
+/** A folder listed by the desktop app. Paths start with the folder's name, as for a chosen folder in the browser. */
+export function fromDisk(request: Extract<SourceRequest, { kind: 'disk' }>): ImportSource {
+  return {
+    name: request.name,
+    unopened: request.unopened,
+    candidates: request.files.map((f) => ({
+      rawPath: f.path,
+      size: f.size,
+      async read() {
+        const response = await fetch(request.base + f.rel.split('/').map(encodeURIComponent).join('/'));
+        if (!response.ok) throw new Error('it could not be read from disk');
+        return response.blob();
+      },
+    })),
   };
 }
 

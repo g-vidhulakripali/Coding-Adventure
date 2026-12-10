@@ -1,0 +1,208 @@
+.terminal-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+  margin-top: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.terminal-panel__grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.terminal-panel__grip:hover,
+.terminal-panel__grip:focus-visible {
+  background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  outline: none;
+}
+
+.terminal-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: var(--panel-header-height);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.terminal-panel__run {
+  height: 26px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-panel__args {
+  width: 180px;
+  height: 26px;
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.terminal-panel__stop {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--color-danger);
+}
+
+.terminal-panel__status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.terminal-panel__close {
+  margin-left: auto;
+}
+
+.terminal-panel__output {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.terminal-panel__text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  color: var(--color-text);
+  background: var(--code-bg);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.terminal-panel__hint {
+  color: var(--color-text-faint);
+}
+
+.terminal-line--stderr {
+  color: var(--color-danger);
+}
+.terminal-line--info {
+  color: var(--color-text-muted);
+}
+.terminal-line--command {
+  color: var(--color-accent);
+}
+.terminal-line--command::before {
+  content: '$ ';
+}
+
+.terminal-link {
+  padding: 0;
+  font: inherit;
+  color: var(--lab-variable);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.terminal-panel__input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-accent);
+}
+.terminal-panel__input input {
+  flex: 1;
+  height: 24px;
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.terminal-panel__toolchains {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.terminal-panel__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.toolchains {
+  width: 100%;
+  border-collapse: collapse;
+}
+.toolchains th,
+.toolchains td {
+  padding: 3px var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+.toolchains th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.toolchains__ext {
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+}
+.toolchains__ok {
+  color: var(--color-accent);
+}
+.toolchains__version,
+.toolchains__missing {
+  color: var(--color-text-faint);
+}
+.toolchains tr.is-missing td:first-child {
+  color: var(--color-text-muted);
+}
+
+/* The workspace with the terminal docked under the panels. */
+.workspace__body--docked {
+  display: flex;
+  flex-direction: column;
+}
+.workspace__row {
+  flex: 1;
+  min-height: 0;
+}

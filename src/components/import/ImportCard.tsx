@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { canPickFolder, fromDrop, pickFolder, requestFromFileList, type SourceRequest } from '../../core/import/sources';
 import type { ImportProgress } from '../../core/project/storage';
 import { ImportCancelled, runImport, type ImportRun } from '../../workers/importRunner';
+import { desktop, isDesktop, pickDesktopFolder } from '../../desktop/bridge';
 import { Icon } from '../common/Icon';
 import { formatBytes } from '../file-explorer/FileExplorer';
 import './ImportCard.css';
@@ -49,6 +50,8 @@ export function ImportCard({ job, onImported, onChanged }: { job: ImportJob | nu
           if (mounted.current) setState({ status: 'saving', name, progress, startedAt });
         });
         const ids = await run.current.done;
+        // Desktop: the project remembers its folder, so edits are saved there and code runs in it.
+        if (source.kind === 'disk' && ids.length === 1 && !resume) await desktop?.linkProject(ids[0]!, source.token);
         if (mounted.current) {
           setState({ status: 'idle' });
           onImported(ids);
@@ -68,7 +71,8 @@ export function ImportCard({ job, onImported, onChanged }: { job: ImportJob | nu
   }, [job, start]);
 
   const chooseFolder = () => {
-    if (canPickFolder()) void start({ request: pickFolder });
+    if (isDesktop) void start({ request: pickDesktopFolder });
+    else if (canPickFolder()) void start({ request: pickFolder });
     else folderInput.current?.click();
   };
   const onDrop = (e: DragEvent) => {
@@ -100,7 +104,9 @@ export function ImportCard({ job, onImported, onChanged }: { job: ImportJob | nu
         <h2>Import your own project</h2>
         <p>
           <span className="tok tok--c"># </span>
-          Choose a folder, a ZIP or a backup, or drop it here. It stays in this browser and is never run.
+          {isDesktop
+            ? 'Open a folder where it is: edits are saved back to it, and code runs only when you press run. ZIPs and backups work too.'
+            : 'Choose a folder, a ZIP or a backup, or drop it here. It stays in this browser and is never run.'}
         </p>
         {busy ? (
           <div className="import-card__progress" role="status" aria-live="polite">
@@ -116,7 +122,7 @@ export function ImportCard({ job, onImported, onChanged }: { job: ImportJob | nu
         ) : (
           <div className="import-card__buttons">
             <button type="button" className="btn btn--primary" onClick={chooseFolder}>
-              <Icon name="folder" /> choose folder
+              <Icon name="folder" /> {isDesktop ? 'open folder' : 'choose folder'}
             </button>
             <button type="button" className="btn" onClick={() => zipInput.current?.click()}>
               <Icon name="upload" /> choose ZIP

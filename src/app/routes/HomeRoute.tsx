@@ -1,5 +1,6 @@
 import { Icon } from '../../components/common/Icon';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { desktop, isDesktop, pickDesktopFolder, takeOpenFolderRequest } from '../../desktop/bridge';
 import { ImportCard, type ImportJob } from '../../components/import/ImportCard';
 import { SavedProjects } from '../../components/import/SavedProjects';
 import { AppHeader } from '../../components/layout/AppHeader';
@@ -30,6 +31,11 @@ export function HomeRoute({ theme, onThemeChange }: HomeRouteProps) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [job, setJob] = useState<ImportJob | null>(null);
   const refresh = useCallback(() => setRefreshKey((n) => n + 1), []);
+  // Desktop: File → Open Folder… (also when chosen in a project, which brings us here).
+  useEffect(() => {
+    if (takeOpenFolderRequest()) setJob({ request: pickDesktopFolder });
+    return desktop?.onMenu((command) => command === 'open-folder' && setJob({ request: pickDesktopFolder }));
+  }, []);
   const imported = useCallback(
     (ids: readonly string[]) => {
       refresh();
@@ -78,12 +84,25 @@ export function HomeRoute({ theme, onThemeChange }: HomeRouteProps) {
             <li>
               <span className="terminal__prompt">$</span> code-playground --check
             </li>
-            <li>
-              <span className="terminal__ok">✓</span> runs entirely in your browser
-            </li>
-            <li>
-              <span className="terminal__ok">✓</span> your code is never uploaded or executed
-            </li>
+            {isDesktop ? (
+              <>
+                <li>
+                  <span className="terminal__ok">✓</span> runs entirely on this computer
+                </li>
+                <li>
+                  <span className="terminal__ok">✓</span> code runs only when you press run (F5)
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <span className="terminal__ok">✓</span> runs entirely in your browser
+                </li>
+                <li>
+                  <span className="terminal__ok">✓</span> your code is never uploaded or executed
+                </li>
+              </>
+            )}
             <li>
               <span className="terminal__ok">✓</span> no AI models: deterministic analysis only
             </li>

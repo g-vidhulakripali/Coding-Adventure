@@ -1,5 +1,5 @@
 import { python } from '@codemirror/lang-python';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, LanguageDescription, syntaxHighlighting } from '@codemirror/language';
 import { RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
@@ -167,7 +167,7 @@ function clamp(value: number, min: number, max: number): number {
 /* are loaded on demand so unused grammars never hit the initial bundle.    */
 /* ------------------------------------------------------------------------ */
 
-export async function loadLanguage(language: ViewerLanguage | null): Promise<Extension> {
+export async function loadLanguage(language: ViewerLanguage | null, path?: string): Promise<Extension> {
   switch (language) {
     case 'python':
       return python();
@@ -178,6 +178,18 @@ export async function loadLanguage(language: ViewerLanguage | null): Promise<Ext
     case 'yaml':
       return (await import('@codemirror/lang-yaml')).yaml();
     default:
-      return [];
+      return path ? languageByName(path) : [];
+  }
+}
+
+/** Any other language CodeMirror knows (C, Java, Go, Rust, JavaScript, …), found by the file name and loaded on demand. */
+async function languageByName(path: string): Promise<Extension> {
+  const { languages } = await import('@codemirror/language-data');
+  const found = LanguageDescription.matchFilename(languages, path.split('/').pop() ?? path);
+  if (!found) return [];
+  try {
+    return await found.load();
+  } catch {
+    return [];
   }
 }

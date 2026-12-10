@@ -1,5 +1,8 @@
 import { Compartment, EditorState, type StateEffect } from '@codemirror/state';
-import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { bracketMatching, indentOnInput } from '@codemirror/language';
+import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
 import type { ViewerLanguage } from '../../core/repository/fileTypes';
 import { highlightField, linkField, loadLanguage, playgroundSyntax, playgroundTheme, setHighlight, setLinks, type CodeLink, type ViewerHighlight } from './codemirrorSetup';
@@ -17,15 +20,20 @@ export interface CodeViewerProps {
   /** Places in this file that lead to a definition; Ctrl/Cmd-click (or click on a link) follows them. */
   readonly links?: readonly CodeLink[];
   readonly onFollow?: (line: number, column: number) => void;
+  /** Desktop app, project linked to a folder: the text can be changed (and saved by the caller). */
+  readonly editable?: boolean;
+  /** Called with the whole text after every change, when editable. */
+  readonly onEdit?: (text: string) => void;
 }
 
 /**
- * Read-only CodeMirror 6 viewer for ORIGINAL source text.
+ * CodeMirror 6 viewer for ORIGINAL source text.
  *
- * The document is never edited: `EditorState.readOnly` blocks changes while
- * still allowing selection, copy and keyboard navigation.
+ * By default the document is never edited: `EditorState.readOnly` blocks changes
+ * while still allowing selection, copy and keyboard navigation. Only the desktop
+ * app turns on `editable`, for projects whose folder it can save to.
  */
-export function CodeViewer({ path, content, language, highlight, onLineClick, links, onFollow }: CodeViewerProps) {
+export function CodeViewer({ path, content, language, highlight, onLineClick, links, onFollow, editable = false, onEdit }: CodeViewerProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const languageSlot = useRef(new Compartment());
@@ -35,6 +43,10 @@ export function CodeViewer({ path, content, language, highlight, onLineClick, li
   follow.current = onFollow;
   const latestHighlight = useRef(highlight);
   latestHighlight.current = highlight;
+  const edit = useRef(onEdit);
+  edit.current = onEdit;
+  /** What the editor state was made for, so the caller handing back the text just typed does not reset it. */
+  const madeFor = useRef<{ path: string; language: ViewerLanguage | null; editable: boolean } | null>(null);
 
   // Create the editor once.
   useEffect(() => {
@@ -44,6 +56,7 @@ export function CodeViewer({ path, content, language, highlight, onLineClick, li
     return () => {
       editor.destroy();
       view.current = null;
+      madeFor.current = null;
     };
   }, []);
 
@@ -51,6 +64,9 @@ export function CodeViewer({ path, content, language, highlight, onLineClick, li
   useEffect(() => {
     const editor = view.current;
     if (!editor) return;
+    const made = madeFor.current;
+    if (made && made.path === path && made.language === language && made.editable === editable && editor.state.doc.toString() === content) return;
+    madeFor.current = { path, language, editable };
     const slot = languageSlot.current;
     editor.setState(
       EditorState.create({
@@ -66,9 +82,22 @@ export function CodeViewer({ path, content, language, highlight, onLineClick, li
           }),
           highlightActiveLineGutter(),
           highlightActiveLine(),
-          EditorState.readOnly.of(true),
+          EditorState.readOnly.of(!editable),
           EditorState.tabSize.of(4),
-          EditorView.contentAttributes.of({ 'aria-label': `Source of ${path}`, 'aria-readonly': 'true' }),
+          EditorView.contentAttributes.of({ 'aria-label': `Source of ${path}`, 'aria-readonly': editable ? 'false' : 'true' }),
+          editable
+            ? [
+                history(),
+                drawSelection(),
+                indentOnInput(),
+                bracketMatching(),
+                closeBrackets(),
+                keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+                EditorView.updateListener.of((u) => {
+                  if (u.docChanged) edit.current?.(u.state.doc.toString());
+                }),
+              ]
+            : [],
           playgroundTheme,
           playgroundSyntax,
           highlightField,
@@ -101,7 +130,7 @@ export function CodeViewer({ path, content, language, highlight, onLineClick, li
     applyHighlight(editor, latestHighlight.current, 'center');
 
     let cancelled = false;
-    loadLanguage(language).then((ext) => {
+    loadLanguage(language, path).then((ext) => {
       if (!cancelled && view.current === editor) {
         editor.dispatch({ effects: slot.reconfigure(ext) });
       }
@@ -109,7 +138,7 @@ export function CodeViewer({ path, content, language, highlight, onLineClick, li
     return () => {
       cancelled = true;
     };
-  }, [path, content, language]);
+  }, [path, content, language, editable]);
 
   // Underline what can be followed.
   useEffect(() => {

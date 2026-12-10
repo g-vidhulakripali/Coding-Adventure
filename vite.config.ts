@@ -15,7 +15,8 @@ function contentPolicy(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html) {
-        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
+        // Browsers read CRLF as LF before hashing, so a Windows checkout must hash the LF text.
+        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!.replace(/\r\n?/g, '\n')).digest('base64')}'`);
         const policy = [
           "default-src 'none'",
           // WebAssembly is needed for Tree-sitter; no other code generation is allowed.

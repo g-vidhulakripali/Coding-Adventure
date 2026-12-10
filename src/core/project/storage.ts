@@ -2,6 +2,7 @@ import type { FileAnalysis } from '../analysis/python/fileAnalysis';
 import { decodeText, planImport, readPlanned } from '../import/importProject';
 import { ANALYSIS_LIMITS } from '../import/limits';
 import type { DirHandle, ImportSource, SourceRequest } from '../import/sources';
+import { detectCategory } from '../repository/fileTypes';
 import type { LeftOut, ProjectSource, RepositoryFile } from '../repository/types';
 import { ofProject, openDatabase, readAll, readKeys, readOne, result, write } from './database';
 
@@ -294,9 +295,32 @@ export async function saveAnalysis(id: string, a: FileAnalysis): Promise<void> {
   await write('analysis', (tx) => tx.objectStore('analysis').put(a, [id, a.path]));
 }
 
-export async function loadSavedProject(id: string): Promise<ProjectSource | null> {
+/**
+ * Replaces the stored copy of one text file (after it was saved in the desktop app's editor),
+ * and forgets that file's prepared analysis so it is prepared again.
+ */
+export async function updateStoredFile(id: string, path: string, text: string): Promise<void> {
   const record = await readRecord(id);
-  if (!record || record.status === 'importing') return null;
+  if (!record) throw new Error('This project is no longer saved here.');
+  const blob = new Blob([text]);
+  const files = record.files.map((f) => {
+    if (f.path !== path) return f;
+    const { note: _note, ...rest } = f;
+    return { ...rest, size: blob.size };
+  });
+  const bytes = record.bytes - (record.files.find((f) => f.path === path)?.size ?? 0) + blob.size;
+  await write(['projects', 'files', 'analysis'], (tx) => {
+    tx.objectStore('files').put(blob, [id, path]);
+    tx.objectStore('analysis').delete([id, path]);
+    tx.objectStore('projects').put({ ...record, files, bytes, savedAt: Date.now() } satisfies ProjectRecord);
+  });
+}
+
+export async function loadSavedProject(id: string): Promise<ProjectSource | null> {
+  const stored = await readRecord(id);
+  if (!stored || stored.status === 'importing') return null;
+  // Files saved before a type was known (e.g. Java or C sources) get their type now.
+  const record = { ...stored, files: stored.files.map((f) => (f.category === 'other' && detectCategory(f.path) !== 'other' ? { ...f, category: detectCategory(f.path) } : f)) };
   const byPath = new Map(record.files.map((f) => [f.path, f]));
   const blobOf = async (path: string): Promise<Blob> => {
     const file = byPath.get(path);

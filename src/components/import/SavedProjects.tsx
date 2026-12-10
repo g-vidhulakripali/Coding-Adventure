@@ -4,6 +4,7 @@ import { askToKeep, listProjects, removeProject, reopenRequest, storageOverview,
 import { Icon } from '../common/Icon';
 import { formatBytes } from '../file-explorer/FileExplorer';
 import type { ImportJob } from './ImportCard';
+import { desktop } from '../../desktop/bridge';
 
 /** Projects kept in this browser: open, finish, back up or remove them, and see the space they use. */
 export function SavedProjects({ refreshKey, onOpen, onJob }: { refreshKey: number; onOpen: (projectId: string) => void; onJob: (job: ImportJob) => void }) {
@@ -30,7 +31,8 @@ export function SavedProjects({ refreshKey, onOpen, onJob }: { refreshKey: numbe
       return;
     }
     setConfirming(null);
-    removeProject(id).then(refresh, fail);
+    // Desktop: forget the folder link too (the folder itself is never touched).
+    removeProject(id).then(() => desktop?.unlinkProject(id)).then(refresh, fail);
   };
   const backUp = (ids: readonly string[], name: string) => {
     setExporting('0 %');
